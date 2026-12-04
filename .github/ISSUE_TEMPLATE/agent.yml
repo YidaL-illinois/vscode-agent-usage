@@ -1,0 +1,16 @@
+name: New agent request
+description: Request quota tracking for another coding agent.
+body:
+  - type: input
+    id: agent
+    attributes:
+      label: Agent name and project URL
+    validations:
+      required: true
+  - type: textarea
+    id: quota
+    attributes:
+      label: What quota or reset information does the agent show?
+      description: Link public documentation about usage or sign-in if available. Keep personal account data and credential files private.
+    validations:
+      required: true

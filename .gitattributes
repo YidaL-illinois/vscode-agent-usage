@@ -1,0 +1,6 @@
+# The icon generator compares these text outputs byte for byte.
+package.json text eol=lf
+package.nls*.json text eol=lf
+images/battery-icons/*.svg text eol=lf
+*.png binary
+*.woff binary

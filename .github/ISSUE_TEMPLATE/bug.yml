@@ -1,0 +1,32 @@
+name: Bug report
+description: Report an unexpected result in Agent Battery.
+body:
+  - type: markdown
+    attributes:
+      value: For a suspected vulnerability, follow [the security policy](https://github.com/YidaL-illinois/vscode-agent-battery/blob/main/SECURITY.md).
+  - type: input
+    id: vscode
+    attributes:
+      label: VS Code version
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Reproduction steps, expected result and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Reviewed debug information
+      description: 'Run “Agent Battery: Copy Debug Info”. Inspect the copy locally before pasting it here. Remove identifying paths, account details, email addresses and tokens. If the command itself fails, describe the failure instead.'
+      render: text
+    validations:
+      required: true

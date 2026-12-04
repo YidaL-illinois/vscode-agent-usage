@@ -1,0 +1,944 @@
+{
+  "name": "agent-battery",
+  "displayName": "Agent Battery",
+  "version": "0.3.1",
+  "publisher": "deric-local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YidaL-illinois/vscode-agent-battery"
+  },
+  "bugs": {
+    "url": "https://github.com/YidaL-illinois/vscode-agent-battery/issues"
+  },
+  "homepage": "https://github.com/YidaL-illinois/vscode-agent-battery#readme",
+  "keywords": [
+    "codex",
+    "claude",
+    "usage",
+    "quota",
+    "status bar",
+    "battery"
+  ],
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "galleryBanner": {
+    "color": "#20252b",
+    "theme": "dark"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "ui"
+  ],
+  "scripts": {
+    "icons": "node scripts/generate-battery-icons.mjs",
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "package": "npm run icons -- --check && npm test && vsce package --githubBranch main && node scripts/check-packaged-readme.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "~22.20.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "polygon-clipping": "0.15.7",
+    "svg2ttf": "6.1.0",
+    "svgicons2svgfont": "12.0.0",
+    "ttf2woff": "3.0.0",
+    "typescript": "~5.9.3"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentBattery.refresh",
+        "title": "%command.refresh%",
+        "category": "Agent Battery"
+      },
+      {
+        "command": "agentBattery.selectAgents",
+        "title": "%command.selectAgents%",
+        "category": "Agent Battery"
+      },
+      {
+        "command": "agentBattery.showDetails",
+        "title": "%command.showDetails%",
+        "category": "Agent Battery"
+      },
+      {
+        "command": "agentBattery.showLog",
+        "title": "%command.showLog%",
+        "category": "Agent Battery"
+      },
+      {
+        "command": "agentBattery.copyDebugInfo",
+        "title": "%command.copyDebugInfo%",
+        "category": "Agent Battery"
+      },
+      {
+        "command": "agentBattery.openSettings",
+        "title": "%command.openSettings%",
+        "category": "Agent Battery"
+      }
+    ],
+    "configuration": {
+      "title": "Agent Battery",
+      "properties": {
+        "agentBattery.agents": {
+          "type": "array",
+          "default": [
+            "auto"
+          ],
+          "items": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "codex"
+            ]
+          },
+          "scope": "window",
+          "description": "%setting.agents%"
+        },
+        "agentBattery.display": {
+          "type": "string",
+          "default": "battery",
+          "enum": [
+            "battery",
+            "batteryCountdown",
+            "text"
+          ],
+          "scope": "window",
+          "description": "%setting.display%"
+        },
+        "agentBattery.drivingWindow": {
+          "type": "string",
+          "default": "tightest",
+          "enum": [
+            "tightest",
+            "short",
+            "long"
+          ],
+          "scope": "window",
+          "description": "%setting.drivingWindow%"
+        },
+        "agentBattery.refreshIntervalMinutes": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 60,
+          "scope": "window",
+          "description": "%setting.refreshIntervalMinutes%"
+        },
+        "agentBattery.warningThreshold": {
+          "type": "number",
+          "default": 80,
+          "minimum": 1,
+          "maximum": 100,
+          "scope": "window",
+          "description": "%setting.warningThreshold%"
+        },
+        "agentBattery.criticalThreshold": {
+          "type": "number",
+          "default": 95,
+          "minimum": 1,
+          "maximum": 100,
+          "scope": "window",
+          "description": "%setting.criticalThreshold%"
+        },
+        "agentBattery.pauseWhenUnfocused": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "%setting.pauseWhenUnfocused%"
+        },
+        "agentBattery.language": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "en",
+            "zh-cn"
+          ],
+          "scope": "window",
+          "description": "%setting.language%"
+        },
+        "agentBattery.agentLabel": {
+          "type": "string",
+          "default": "icon",
+          "enum": [
+            "icon",
+            "letter"
+          ],
+          "scope": "window",
+          "description": "%setting.agentLabel%"
+        },
+        "agentBattery.codex.home": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "description": "%setting.codex.home%"
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "agentBattery.warningForeground",
+        "description": "%color.warningForeground%",
+        "defaults": {
+          "dark": "#D9B44A",
+          "light": "#9A6B00",
+          "highContrast": "#FFD866",
+          "highContrastLight": "#7A5200"
+        }
+      },
+      {
+        "id": "agentBattery.criticalForeground",
+        "description": "%color.criticalForeground%",
+        "defaults": {
+          "dark": "#E8776D",
+          "light": "#C2483D",
+          "highContrast": "#F48771",
+          "highContrastLight": "#A1260D"
+        }
+      }
+    ],
+    "icons": {
+      "ab-battery-0": {
+        "description": "%icon.ab-battery-0%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "ab-battery-1": {
+        "description": "%icon.ab-battery-1%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "ab-battery-2": {
+        "description": "%icon.ab-battery-2%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "ab-battery-3": {
+        "description": "%icon.ab-battery-3%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "ab-battery-4": {
+        "description": "%icon.ab-battery-4%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "ab-battery-5": {
+        "description": "%icon.ab-battery-5%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "ab-battery-6": {
+        "description": "%icon.ab-battery-6%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "ab-battery-7": {
+        "description": "%icon.ab-battery-7%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "ab-battery-8": {
+        "description": "%icon.ab-battery-8%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "ab-battery-9": {
+        "description": "%icon.ab-battery-9%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "ab-battery-10": {
+        "description": "%icon.ab-battery-10%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "ab-battery-11": {
+        "description": "%icon.ab-battery-11%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E00B"
+        }
+      },
+      "ab-battery-12": {
+        "description": "%icon.ab-battery-12%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E00C"
+        }
+      },
+      "ab-battery-13": {
+        "description": "%icon.ab-battery-13%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E00D"
+        }
+      },
+      "ab-battery-14": {
+        "description": "%icon.ab-battery-14%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E00E"
+        }
+      },
+      "ab-battery-15": {
+        "description": "%icon.ab-battery-15%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E00F"
+        }
+      },
+      "ab-battery-16": {
+        "description": "%icon.ab-battery-16%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E010"
+        }
+      },
+      "ab-battery-17": {
+        "description": "%icon.ab-battery-17%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E011"
+        }
+      },
+      "ab-battery-18": {
+        "description": "%icon.ab-battery-18%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E012"
+        }
+      },
+      "ab-battery-19": {
+        "description": "%icon.ab-battery-19%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E013"
+        }
+      },
+      "ab-battery-20": {
+        "description": "%icon.ab-battery-20%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E014"
+        }
+      },
+      "ab-battery-21": {
+        "description": "%icon.ab-battery-21%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E015"
+        }
+      },
+      "ab-battery-22": {
+        "description": "%icon.ab-battery-22%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E016"
+        }
+      },
+      "ab-battery-23": {
+        "description": "%icon.ab-battery-23%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E017"
+        }
+      },
+      "ab-battery-24": {
+        "description": "%icon.ab-battery-24%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E018"
+        }
+      },
+      "ab-battery-25": {
+        "description": "%icon.ab-battery-25%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E019"
+        }
+      },
+      "ab-battery-26": {
+        "description": "%icon.ab-battery-26%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E01A"
+        }
+      },
+      "ab-battery-27": {
+        "description": "%icon.ab-battery-27%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E01B"
+        }
+      },
+      "ab-battery-28": {
+        "description": "%icon.ab-battery-28%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E01C"
+        }
+      },
+      "ab-battery-29": {
+        "description": "%icon.ab-battery-29%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E01D"
+        }
+      },
+      "ab-battery-30": {
+        "description": "%icon.ab-battery-30%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E01E"
+        }
+      },
+      "ab-battery-31": {
+        "description": "%icon.ab-battery-31%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E01F"
+        }
+      },
+      "ab-battery-32": {
+        "description": "%icon.ab-battery-32%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E020"
+        }
+      },
+      "ab-battery-33": {
+        "description": "%icon.ab-battery-33%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E021"
+        }
+      },
+      "ab-battery-34": {
+        "description": "%icon.ab-battery-34%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E022"
+        }
+      },
+      "ab-battery-35": {
+        "description": "%icon.ab-battery-35%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E023"
+        }
+      },
+      "ab-battery-36": {
+        "description": "%icon.ab-battery-36%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E024"
+        }
+      },
+      "ab-battery-37": {
+        "description": "%icon.ab-battery-37%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E025"
+        }
+      },
+      "ab-battery-38": {
+        "description": "%icon.ab-battery-38%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E026"
+        }
+      },
+      "ab-battery-39": {
+        "description": "%icon.ab-battery-39%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E027"
+        }
+      },
+      "ab-battery-40": {
+        "description": "%icon.ab-battery-40%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E028"
+        }
+      },
+      "ab-battery-41": {
+        "description": "%icon.ab-battery-41%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E029"
+        }
+      },
+      "ab-battery-42": {
+        "description": "%icon.ab-battery-42%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E02A"
+        }
+      },
+      "ab-battery-43": {
+        "description": "%icon.ab-battery-43%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E02B"
+        }
+      },
+      "ab-battery-44": {
+        "description": "%icon.ab-battery-44%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E02C"
+        }
+      },
+      "ab-battery-45": {
+        "description": "%icon.ab-battery-45%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E02D"
+        }
+      },
+      "ab-battery-46": {
+        "description": "%icon.ab-battery-46%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E02E"
+        }
+      },
+      "ab-battery-47": {
+        "description": "%icon.ab-battery-47%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E02F"
+        }
+      },
+      "ab-battery-48": {
+        "description": "%icon.ab-battery-48%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E030"
+        }
+      },
+      "ab-battery-49": {
+        "description": "%icon.ab-battery-49%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E031"
+        }
+      },
+      "ab-battery-50": {
+        "description": "%icon.ab-battery-50%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E032"
+        }
+      },
+      "ab-battery-51": {
+        "description": "%icon.ab-battery-51%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E033"
+        }
+      },
+      "ab-battery-52": {
+        "description": "%icon.ab-battery-52%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E034"
+        }
+      },
+      "ab-battery-53": {
+        "description": "%icon.ab-battery-53%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E035"
+        }
+      },
+      "ab-battery-54": {
+        "description": "%icon.ab-battery-54%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E036"
+        }
+      },
+      "ab-battery-55": {
+        "description": "%icon.ab-battery-55%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E037"
+        }
+      },
+      "ab-battery-56": {
+        "description": "%icon.ab-battery-56%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E038"
+        }
+      },
+      "ab-battery-57": {
+        "description": "%icon.ab-battery-57%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E039"
+        }
+      },
+      "ab-battery-58": {
+        "description": "%icon.ab-battery-58%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E03A"
+        }
+      },
+      "ab-battery-59": {
+        "description": "%icon.ab-battery-59%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E03B"
+        }
+      },
+      "ab-battery-60": {
+        "description": "%icon.ab-battery-60%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E03C"
+        }
+      },
+      "ab-battery-61": {
+        "description": "%icon.ab-battery-61%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E03D"
+        }
+      },
+      "ab-battery-62": {
+        "description": "%icon.ab-battery-62%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E03E"
+        }
+      },
+      "ab-battery-63": {
+        "description": "%icon.ab-battery-63%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E03F"
+        }
+      },
+      "ab-battery-64": {
+        "description": "%icon.ab-battery-64%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E040"
+        }
+      },
+      "ab-battery-65": {
+        "description": "%icon.ab-battery-65%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E041"
+        }
+      },
+      "ab-battery-66": {
+        "description": "%icon.ab-battery-66%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E042"
+        }
+      },
+      "ab-battery-67": {
+        "description": "%icon.ab-battery-67%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E043"
+        }
+      },
+      "ab-battery-68": {
+        "description": "%icon.ab-battery-68%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E044"
+        }
+      },
+      "ab-battery-69": {
+        "description": "%icon.ab-battery-69%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E045"
+        }
+      },
+      "ab-battery-70": {
+        "description": "%icon.ab-battery-70%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E046"
+        }
+      },
+      "ab-battery-71": {
+        "description": "%icon.ab-battery-71%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E047"
+        }
+      },
+      "ab-battery-72": {
+        "description": "%icon.ab-battery-72%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E048"
+        }
+      },
+      "ab-battery-73": {
+        "description": "%icon.ab-battery-73%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E049"
+        }
+      },
+      "ab-battery-74": {
+        "description": "%icon.ab-battery-74%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E04A"
+        }
+      },
+      "ab-battery-75": {
+        "description": "%icon.ab-battery-75%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E04B"
+        }
+      },
+      "ab-battery-76": {
+        "description": "%icon.ab-battery-76%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E04C"
+        }
+      },
+      "ab-battery-77": {
+        "description": "%icon.ab-battery-77%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E04D"
+        }
+      },
+      "ab-battery-78": {
+        "description": "%icon.ab-battery-78%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E04E"
+        }
+      },
+      "ab-battery-79": {
+        "description": "%icon.ab-battery-79%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E04F"
+        }
+      },
+      "ab-battery-80": {
+        "description": "%icon.ab-battery-80%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E050"
+        }
+      },
+      "ab-battery-81": {
+        "description": "%icon.ab-battery-81%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E051"
+        }
+      },
+      "ab-battery-82": {
+        "description": "%icon.ab-battery-82%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E052"
+        }
+      },
+      "ab-battery-83": {
+        "description": "%icon.ab-battery-83%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E053"
+        }
+      },
+      "ab-battery-84": {
+        "description": "%icon.ab-battery-84%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E054"
+        }
+      },
+      "ab-battery-85": {
+        "description": "%icon.ab-battery-85%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E055"
+        }
+      },
+      "ab-battery-86": {
+        "description": "%icon.ab-battery-86%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E056"
+        }
+      },
+      "ab-battery-87": {
+        "description": "%icon.ab-battery-87%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E057"
+        }
+      },
+      "ab-battery-88": {
+        "description": "%icon.ab-battery-88%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E058"
+        }
+      },
+      "ab-battery-89": {
+        "description": "%icon.ab-battery-89%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E059"
+        }
+      },
+      "ab-battery-90": {
+        "description": "%icon.ab-battery-90%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E05A"
+        }
+      },
+      "ab-battery-91": {
+        "description": "%icon.ab-battery-91%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E05B"
+        }
+      },
+      "ab-battery-92": {
+        "description": "%icon.ab-battery-92%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E05C"
+        }
+      },
+      "ab-battery-93": {
+        "description": "%icon.ab-battery-93%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E05D"
+        }
+      },
+      "ab-battery-94": {
+        "description": "%icon.ab-battery-94%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E05E"
+        }
+      },
+      "ab-battery-95": {
+        "description": "%icon.ab-battery-95%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E05F"
+        }
+      },
+      "ab-battery-96": {
+        "description": "%icon.ab-battery-96%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E060"
+        }
+      },
+      "ab-battery-97": {
+        "description": "%icon.ab-battery-97%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E061"
+        }
+      },
+      "ab-battery-98": {
+        "description": "%icon.ab-battery-98%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E062"
+        }
+      },
+      "ab-battery-99": {
+        "description": "%icon.ab-battery-99%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E063"
+        }
+      },
+      "ab-battery-100": {
+        "description": "%icon.ab-battery-100%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E064"
+        }
+      },
+      "ab-agent-codex": {
+        "description": "%icon.ab-agent-codex%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E100"
+        }
+      },
+      "ab-agent-claude": {
+        "description": "%icon.ab-agent-claude%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E101"
+        }
+      },
+      "ab-agent-grok": {
+        "description": "%icon.ab-agent-grok%",
+        "default": {
+          "fontPath": "./images/battery-icons.woff",
+          "fontCharacter": "\\E102"
+        }
+      }
+    }
+  },
+  "description": "%description%"
+}
